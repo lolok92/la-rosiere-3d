@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Rosière 3D</title>
+<meta name="claude:search" content="Jeu 3D casual dans le navigateur : balade à pied et à ski dans une station de montagne, sur un relief réel avec pistes colorées, télésièges, chalets et fort. Cycle jour et nuit avec coucher de soleil rose, carte des pistes et cartes postales photo. Ressemble à un simulateur de ski ou un jeu d'exploration en montagne.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff;--pink:#ff5fa2;--night:#14122b;--glass:rgba(20,18,43,.62)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#14122b;color:var(--ink);font:15px/1.45 Montserrat,system-ui,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--glass);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
+button:hover{border-color:var(--pink)}button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+button.on{background:var(--pink);border-color:var(--pink);color:#fff}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#1b1840 0%,#5b3a78 55%,#ff8fb8 100%);z-index:50;text-align:center;padding:24px}
+#load h1{font-size:clamp(34px,7vw,56px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.5px}
+#load p{margin:4px 0;opacity:.9}
+#bar{width:min(380px,80vw);height:8px;border-radius:8px;background:rgba(255,255,255,.2);margin:18px auto 8px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
+#start{margin-top:16px;font-size:18px;padding:12px 26px;background:#fff;color:#2a1b4a;font-weight:700;border:0;display:none}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.hud>*{pointer-events:auto}
+#top{left:12px;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+#info{background:var(--glass);border-radius:12px;padding:8px 12px;backdrop-filter:blur(6px);min-width:180px}
+#info b{font-size:18px;display:block;line-height:1.2}
+#info small{opacity:.8;font-size:13px}
+#tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#timebox{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;background:var(--glass);border-radius:14px;padding:8px 12px;display:flex;gap:10px;align-items:center;backdrop-filter:blur(6px);flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+#timebox input[type=range]{width:min(260px,40vw);accent-color:var(--pink)}
+#clock{font-weight:800;font-size:20px;min-width:62px;text-align:center}
+#mini{position:fixed;right:12px;bottom:78px;width:180px;height:180px;border-radius:50%;border:2px solid rgba(255,255,255,.7);z-index:5;box-shadow:0 4px 20px rgba(0,0,0,.4);cursor:pointer}
+#map{position:fixed;inset:0;z-index:20;background:rgba(10,10,25,.86);display:none;place-items:center}
+#map canvas{max-width:96vmin;max-height:86vmin;border-radius:12px;cursor:crosshair;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#map .cap{position:absolute;top:12px;left:0;right:0;text-align:center;font-weight:700}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-weight:700;font-size:13px;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.6);padding-bottom:4px}
+.lb.pk{font-weight:500;font-size:12px;opacity:.9}
+.lb.big{font-size:15px;color:#ffe3f0}
+.lb.ps{font-size:12px;padding:1px 6px;border-radius:6px;text-shadow:none;color:#fff}
+#card{position:fixed;left:12px;bottom:78px;width:min(340px,calc(100vw - 210px));z-index:6;background:var(--glass);border-radius:14px;overflow:hidden;display:none;backdrop-filter:blur(8px)}
+#card img{width:100%;display:block;aspect-ratio:3/2;object-fit:cover;cursor:zoom-in}
+#card div{padding:8px 12px 10px;font-size:13px}
+#card b{font-size:15px;display:block}
+#card a{color:#ffb8d8}
+#fact{position:fixed;left:12px;top:92px;width:min(330px,calc(100vw - 24px));z-index:6;background:var(--glass);border-radius:14px;padding:10px 12px;display:none;font-size:13.5px;backdrop-filter:blur(8px)}
+#fact b{display:block;font-size:16px;margin-bottom:2px;color:#ffd0e6}
+#help,#menu,#credits,#big{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(10,10,25,.7);padding:16px}
+.panel{background:#1d1a3a;border-radius:16px;padding:18px 20px;max-width:640px;width:100%;max-height:86vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.panel h2{margin:0 0 8px;font-size:24px}
+.panel table{border-collapse:collapse;width:100%}.panel td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+kbd{background:#fff;color:#222;border-radius:5px;padding:1px 6px;font-weight:700;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.grid button{text-align:left}
+#big img{max-width:94vw;max-height:84vh;border-radius:10px}
+#big p{text-align:center;font-size:13px}
+#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:8;background:var(--glass);padding:10px 18px;border-radius:12px;font-weight:700;display:none;pointer-events:none}
+#touch{display:none}
+#showp{position:fixed;top:62px;right:12px;z-index:9;background:#1d1a3a;border-radius:14px;padding:12px 14px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:calc(100vh - 80px);overflow:auto}
+#showp label{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer;font-size:14px}#showp input{width:18px;height:18px;accent-color:var(--pink)}#showp p{margin:8px 0 0}
+#cmdf{display:flex;gap:8px;margin:6px 0}#cmdf input{flex:1;background:#0f0d24;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:10px 12px;font-size:16px}
+#cmdf input:focus{outline:2px solid var(--pink)}
+.sub{font-size:13px;opacity:.8;margin:4px 0 8px}.panel h3{margin:14px 0 6px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chips button{min-height:34px;padding:5px 10px;font-size:13.5px}
+#mbar{position:fixed;left:50%;transform:translateX(-50%);top:70px;z-index:7;background:var(--glass);border-radius:14px;padding:8px 12px;display:none;gap:10px;align-items:center;backdrop-filter:blur(8px);flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+#mbar .mt{display:flex;flex-direction:column}#mbar .chips{margin:0}#mbar small{opacity:.85;font-size:12.5px}
+#inside{position:fixed;inset:0;z-index:25;display:none;background:#000}
+#pano{position:absolute;inset:0;cursor:grab;touch-action:none;background-color:#1a1410}
+#inside .icap{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:var(--glass);border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);flex-wrap:wrap}
+#inside .icap b{color:#ffd0e6}
+@media (pointer:coarse){#touch{display:block}#mini{width:120px;height:120px;bottom:auto;top:110px}#card{bottom:auto;top:170px}}
+#joy{position:fixed;left:24px;bottom:90px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);z-index:6;touch-action:none}
+#joy i{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.7)}
+#tbtn{position:fixed;right:16px;bottom:90px;z-index:6;display:grid;gap:8px}
+#tbtn button{width:64px;height:52px}
+@media (max-width:600px){#info{min-width:0}#tools button{padding:6px 8px;font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+
+<div id="load"><div>
+  <h1>La Rosière 3D</h1>
+  <p>Espace San Bernardo · Col du Petit-Saint-Bernard · La Thuile</p>
+  <div id="bar"><i></i></div>
+  <p id="lmsg">Chargement du relief…</p>
+  <button id="start">Partir en balade</button>
+  <p style="font-size:12px;opacity:.75;margin-top:18px">Relief réel, pistes et bâtiments OpenStreetMap, images Copernicus Sentinel-2</p>
+</div></div>
+
+<div class="hud" id="top">
+  <div id="info"><b id="iname">La Rosière</b><small id="istat">—</small></div>
+  <div id="tools">
+    <button id="bMode" title="Ski ou marche (K)">Skis</button>
+    <button id="bShow" title="Choisir ce qui est affiché">Afficher</button>
+    <button id="bSeason" title="Saison (B)">Hiver</button>
+    <button id="bGo" title="Aller à… (G)">Aller à…</button>
+    <button id="bMap" title="Plan des pistes (M)">Plan</button>
+    <button id="bHelp" title="Commandes (H)">?</button>
+  </div>
+</div>
+
+<div id="timebox">
+  <span id="clock">16:00</span>
+  <input id="tslider" type="range" min="0" max="1440" step="1" value="960" aria-label="Heure de la journée">
+  <button id="bSpeed" title="Vitesse du temps (T)">×60</button>
+  <button id="bSunset" title="Aller au coucher de soleil">Coucher rose</button>
+</div>
+
+<canvas id="mini" width="360" height="360" title="Ouvrir le plan"></canvas>
+<div id="map"><div class="cap">Plan des pistes · cliquez pour vous téléporter · <kbd>M</kbd> pour fermer</div><canvas id="mapc" width="1600" height="1600"></canvas></div>
+<div id="card"><img id="cimg" alt=""><div><b id="ctitle"></b><span id="ccred"></span></div></div>
+<div id="fact"><b id="ftitle"></b><span id="ftext"></span></div>
+<div id="toast"></div>
+<div id="showp"><b>Afficher</b><div id="showl"></div><p><button id="showAll">Tout</button> <button id="showNone">Épuré</button></p></div>
+<div id="mbar"><div class="mt"><b id="mtitle"></b><small id="mstep"></small></div><div id="mspd" class="chips"></div><button id="mcam">Caméra ciné</button><button id="mstop">Reprendre la main</button></div>
+<div id="inside"><div id="pano"></div><div class="icap"><b id="ititle"></b><span id="itext"></span><button id="bOut">Ressortir</button></div></div>
+
+<div id="menu"><div class="panel"><h2>Aller à… ou partir en mission</h2>
+<form id="cmdf"><input id="cmd" placeholder="Ex. : skier jusqu'à Roches Noires" autocomplete="off" aria-label="Commande"><button>Partir</button></form>
+<p class="sub">Dites où aller et comment : à pied en raquettes, à ski, en traîneau, ou pour goûter. Le personnage y va tout seul, en accéléré.</p>
+<div class="chips" id="cmdex"><button>Aller à l'Antigel</button><button>Skier jusqu'à Roches Noires</button><button>Goûter à l'Antigel</button><button>Goûter à l'Accroche-Cœur</button><button>Balade en traîneau jusqu'au col</button><button>Skier jusqu'au fort</button><button>Aller voir le Saint-Bernard</button></div>
+<p class="sub" id="mmsg"></p>
+<h3>Lieux</h3>
+<div class="chips" id="modes"><button data-m="tp" class="on">Téléporter</button><button data-m="walk">À pied, en raquettes</button><button data-m="ski">À ski</button><button data-m="sled">En traîneau</button></div>
+<div class="grid" id="places"></div><p style="margin-bottom:0"><button data-close>Fermer</button></p></div></div>
+
+<div id="help"><div class="panel">
+<h2>Commandes</h2>
+<table>
+<tr><td><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches</td><td>Marcher / tourner à ski (W A S D aussi)</td></tr>
+<tr><td><kbd>Maj</kbd></td><td>Courir, ou pousser sur les bâtons à ski</td></tr>
+<tr><td><kbd>S</kbd> / <kbd>↓</kbd> à ski</td><td>Chasse-neige (freiner)</td></tr>
+<tr><td><kbd>Espace</kbd></td><td>Sauter</td></tr>
+<tr><td><kbd>K</kbd></td><td>Chausser / déchausser les skis</td></tr>
+<tr><td><kbd>E</kbd></td><td>Prendre la remontée la plus proche (au départ)</td></tr>
+<tr><td><kbd>F</kbd></td><td>Vue drone (vol libre, <kbd>R</kbd>/<kbd>C</kbd> monter et descendre)</td></tr>
+<tr><td><kbd>M</kbd></td><td>Plan des pistes (clic pour se téléporter)</td></tr>
+<tr><td><kbd>G</kbd> ou <kbd>Entrée</kbd></td><td>Aller à un lieu, ou donner une mission : « aller à l'Antigel », « skier jusqu'à Roches Noires », « goûter à l'Accroche-Cœur », « balade en traîneau »</td></tr>
+<tr><td><kbd>E</kbd> devant une porte</td><td>Entrer à l'Accroche-Cœur ou à l'Antigel</td></tr>
+<tr><td><kbd>T</kbd></td><td>Vitesse du temps</td></tr>
+<tr><td><kbd>P</kbd></td><td>Colorer les pistes ou garder la neige naturelle (menu « Afficher » pour le reste)</td></tr>
+<tr><td><kbd>B</kbd></td><td>Hiver / été</td></tr>
+<tr><td>Souris (glisser) / molette</td><td>Tourner la caméra / zoomer</td></tr>
+</table>
+<p>En mission, le personnage marche, skie, prend les télésièges ou le traîneau tout seul, en accéléré : changez la vitesse ×1 à ×25, ou touchez une flèche pour reprendre la main.</p>
+<p>Les pistes sont teintées de leur couleur (vert, bleu, rouge, noir) et balisées de jalons. Les icônes appareil photo marquent les cartes postales : approchez-vous pour comparer avec la vraie photo.</p>
+<p><button data-close>C'est parti</button> <button id="bCred">Sources et crédits</button></p>
+</div></div>
+
+<div id="credits"><div class="panel"><h2>Sources et crédits</h2><div id="credtext"></div><p><button data-close>Fermer</button></p></div></div>
+<div id="big"><div><img id="bigimg" alt=""><p id="bigcap"></p></div></div>
+
+<div id="touch">
+  <div id="joy"><i></i></div>
+  <div id="tbtn"><button id="tJump">Saut</button><button id="tE">Remontée</button><button id="tK">Skis</button></div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
