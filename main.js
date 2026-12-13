@@ -613,7 +613,10 @@ const rideG = { chair: new THREE.Group(), cabin: new THREE.Group(), tbar: new TH
   for (const [x, z, w, d] of [[0, 1.02, 2.1, 0.05], [0, -1.02, 2.1, 0.05], [1.02, 0, 0.05, 2.1], [-1.02, 0, 0.05, 2.1]]) { ka(new THREE.BoxGeometry(w, 1.1, d), glass, x, -3.2, z); ka(new THREE.BoxGeometry(w, 1, d), red, x, -4.2, z); }
   const t = rideG.tbar; const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2), steel); tr.position.y = -1.6; t.add(tr); const tt = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), dark); tt.position.y = -3.25; t.add(tt);
   for (const g of Object.values(rideG)) { g.visible = false; scene.add(g); } }
+const RIDEK = [1, 5, 20];
+function setRideK(k) { S.rideK = k; $('rbar').innerHTML = '<span>Remontée</span>' + RIDEK.map(v => `<button data-k="${v}" class="${v === k ? 'on' : ''}">${v === 1 ? '×1' : '⏩ ×' + v}</button>`).join(''); }
 function placeRide() {
+  const showR = !!S.ride && !M.active; if (showR !== placeRide.v) { placeRide.v = showR; $('rbar').style.display = showR ? 'flex' : 'none'; if (showR) setRideK(S.rideK || 1); }
   for (const [k, g] of Object.entries(rideG)) { const on = !!(S.ride && S.cab && S.ride.l.kind === k); g.visible = on; if (on) { g.position.set(S.cab[0], S.cab[1], S.cab[2]); g.rotation.y = S.cab[3]; } }
 }
 function updateCarriers(t) {
@@ -759,7 +762,7 @@ addEventListener('keydown', e => {
   if (k === 'k') toggleSki(); else if (k === 'e') { const d = nearDoor(); if (d) enterInside(d); else takeLift(); } else if (k === 'm') toggleMap(); else if (k === 'g') openP('menu'); else if (k === 'h' || k === '?') openP('help');
   else if (k === 'p') togglePist(); else if (k === 't') cycleSpeed(); else if (k === 'b') toggleSeason(); else if (k === 'f') toggleDrone();
   else if (k === 'escape') { for (const id of ['menu', 'help', 'credits', 'big']) $(id).style.display = 'none'; $('map').style.display = 'none'; }
-  if (e.code === 'Space' && !S.air && !S.ride && !S.drone) { S.vy = S.ski ? 4.5 : 3.6; S.air = true; }
+  if (e.code === 'Space' && !S.air && !S.ride && !S.drone && !S.crash) { startAir(S.ski ? 5.6 : 3.6); }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -776,7 +779,7 @@ const joy = { x: 0, y: 0 };
   j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); mv(e); });
   j.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
   j.addEventListener('pointerup', () => { id = null; joy.x = joy.y = 0; k.style.transform = ''; });
-  $('tJump').onclick = () => { if (!S.air && !S.ride) { S.vy = 4; S.air = true; } }; $('tE').onclick = () => takeLift(); $('tK').onclick = () => toggleSki(); }
+  $('tJump').addEventListener('pointerdown', () => { if (!S.air && !S.ride && !S.crash) startAir(S.ski ? 5.6 : 3.6); else if (S.air) S.tgrab = true; }); $('tJump').addEventListener('pointerup', () => S.tgrab = false); $('tE').onclick = () => takeLift(); $('tK').onclick = () => toggleSki(); }
 
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1800); }
 function togglePist() { SHOW.pist = !SHOW.pist; applyShow(); toast(SHOW.pist ? 'Pistes colorées' : 'Neige naturelle'); }
@@ -793,7 +796,27 @@ const liftLabel = l => `${{ chair_lift: 'Télésiège', gondola: 'Télécabine',
 function teleport(x, z, msg) { setTimeout(() => { curCard = curFact = -2; updateCards(); }, 50); S.x = x; S.z = z; S.y = H(x, z); S.vx = S.vz = S.vy = 0; S.ride = null; S.air = false; updateDetail(x, z, true); updateVeg(x, z, true); if (msg) toast(msg); }
 
 const Hs = (x, z) => (H(x, z) * 2 + H(x + 2.5, z) + H(x - 2.5, z) + H(x, z + 2.5) + H(x, z - 2.5)) / 6;
+const Hb = (x, z) => { let h = 0; for (const [a, b, w] of HBK) h += H(x + a, z + b) * w; return h; };
+const HBK = (() => { const k = []; let t = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const w = (2 - Math.abs(i)) * (2 - Math.abs(j)); k.push([i * 3, j * 3, w]); t += w; } return k.map(([a, b, w]) => [a, b, w / t]); })();
+function startAir(vy) { S.air = true; S.vy = vy; S.airT = 0; S.spin = 0; S.flip = 0; S.grab = false; S.grabT = 0; }
+let score = 0;
+function landTricks() {
+  const tw = Math.PI * 2, sp = S.spin, fl = S.flip, spinN = Math.round(sp / Math.PI), flipN = Math.round(fl / tw);
+  const offSpin = Math.abs(sp - spinN * Math.PI), offFlip = Math.abs(fl - flipN * tw);
+  const did = Math.abs(sp) > 1.2 || Math.abs(fl) > 1.5 || S.grabT > 0.25;
+  S.spin = 0; S.flip = 0; S.grab = false;
+  if (!did) return;
+  if (offSpin > 0.75 || offFlip > 0.9) { S.crash = 1.6; S.vx *= 0.25; S.vz *= 0.25; burst(60); toast('Chute ! Pas grave, on se relève'); return; }
+  const parts = []; let pts = 0;
+  if (spinN) { const deg = Math.abs(spinN) * 180; parts.push(deg + (spinN % 2 ? ' (switch)' : '')); pts += deg; }
+  if (flipN) { parts.push(Math.abs(flipN) > 1 ? `double ${flipN > 0 ? 'front' : 'back'} flip` : flipN > 0 ? 'front flip' : 'back flip'); pts += 500 * Math.abs(flipN); }
+  if (S.grabT > 0.25) { parts.push('grab'); pts += Math.round(100 + 200 * Math.min(1, S.grabT)); }
+  if (!parts.length) return;
+  pts = Math.round(pts * (1 + 0.3 * (parts.length - 1)) / 10) * 10; score += pts;
+  toast(`${parts.join(' + ')} ! +${pts} pts`); S.head += 0;
+}
 function stepPlayer(dt) {
+  if (S.crash) { S.crash = Math.max(0, S.crash - dt); const sp = Math.hypot(S.vx, S.vz) * Math.exp(-dt * 3); const a = Math.atan2(S.vx, S.vz); S.vx = Math.sin(a) * sp; S.vz = Math.cos(a) * sp; S.x += S.vx * dt; S.z += S.vz * dt; S.y = Hb(S.x, S.z); S.speed = sp; return; }
   const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - joy.y;
   const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + joy.x;
   const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -804,30 +827,40 @@ function stepPlayer(dt) {
     cam.free.y = Math.max(cam.free.y, H(cam.free.x, cam.free.z) + 2); return;
   }
   if (S.ride) {
-    const l = S.ride.l; S.ride.s += l.spd * dt * (shift ? 5 : 1.6);
+    const l = S.ride.l; S.ride.s += l.spd * dt * 1.6 * (S.rideK || 1) * (shift ? 3 : 1);
     const [x, y, z, r] = liftAt(l, S.ride.s, 2.2); S.cab = [x, y, z, r]; S.x = x; S.z = z; S.y = y - (l.kind === 'tbar' ? 4.6 : l.kind === 'cabin' ? 4.6 : 2.8); S.head = r;
     if (S.ride.s >= l.len) { const [ex, , ez, er] = liftAt(l, l.len, 0); S.ride = null; S.x = ex + Math.sin(er) * 14; S.z = ez + Math.cos(er) * 14; S.y = Hs(S.x, S.z); S.vyg = 0; S.head = er; S.vx = Math.sin(er) * 3; S.vz = Math.cos(er) * 3; toast('Arrivée en haut ! Bonne descente'); }
     return;
   }
-  const g = 9.81, [dx, dz] = gradH(S.x, S.z, 4);
+  const g = 9.81, [dx, dz] = gradH(S.x, S.z, 5);
   if (S.ski) {
-    S.steer = lerp(S.steer, clamp(side, -1, 1), 1 - Math.exp(-dt * 9));
+    S.steer = lerp(S.steer, clamp(side, -1, 1), 1 - Math.exp(-dt * 7));
     let sp = Math.hypot(S.vx, S.vz);
-    const turn = (S.air ? 0.8 : 1) * (2.7 - 1.3 * Math.min(1, sp / 28));
+    const brake = fwd < 0, sn = Math.min(1, sp / 25);
+    // turning: quick at low speed, wider arcs when fast; braking + steering = hockey stop
+    const turn = (S.air ? 0.6 : 1) * (brake ? 3.2 : 2.4 - 1.1 * sn);
     S.head -= S.steer * turn * dt;
     const k = 1 + dx * dx + dz * dz;
     let vx = S.vx, vz = S.vz;
-    if (!S.air) { vx += -g * dx / k * dt * 1.15; vz += -g * dz / k * dt * 1.15; }
+    if (!S.air) { vx += -g * dx / k * dt; vz += -g * dz / k * dt; }
     sp = Math.hypot(vx, vz);
     let va = sp > 0.05 ? Math.atan2(vx, vz) : S.head;
     if (!S.air) {
-      let d = angD(S.head, va);
-      if (Math.abs(d) > 2.3 && sp < 3) { va = S.head; } // turned around at low speed
-      else { const grip = fwd < 0 ? 2.2 : 6.5, rot = clamp(d, -grip * dt, grip * dt); va += rot; sp -= sp * Math.abs(rot) * (fwd < 0 ? 0.6 : 0.12); S.skid = Math.abs(d); }
-      const mu = fwd < 0 ? 0.55 : 0.03; sp = Math.max(0, sp - mu * g * dt / Math.sqrt(k));
-      sp -= (shift ? 0.0011 : 0.0019) * sp * sp * dt;
-      if ((fwd > 0 || shift) && sp < 8) sp += 3.2 * dt;
-      sp = Math.min(sp, 34);
+      const d = angD(S.head, va);
+      if (sp < 2.5 && Math.abs(d) > 1.2) { va = S.head; S.skid = 0; } // slow: just point the skis
+      else {
+        // carving: the edges pull the velocity toward the skis; past ~25° of drift the skis skid
+        const grip = brake ? 1.6 : Math.abs(d) < 0.45 ? 7 : 3.2, rot = clamp(d, -grip * dt, grip * dt); va += rot;
+        S.skid = lerp(S.skid || 0, Math.abs(Math.sin(d)), 1 - Math.exp(-dt * 8));
+        sp -= sp * S.skid * (brake ? 2.2 : 0.9) * dt; // a skid scrubs speed, like on real snow
+      }
+      // no input: the skis slowly follow the direction of travel
+      if (Math.abs(side) < 0.1 && sp > 3) S.head += angD(va, S.head) * (1 - Math.exp(-dt * 1.2));
+      const mu = brake ? 0.32 : 0.035; sp = Math.max(0, sp - mu * g * dt / Math.sqrt(k));
+      sp -= (shift ? 0.0012 : 0.002) * sp * sp * dt;
+      S.skating = (fwd > 0 || shift) && sp < 8 && !brake && dx * dx + dz * dz < 0.06;
+      if ((fwd > 0 || shift) && sp < 8 && !brake) sp += (S.skating ? 2.2 + 2.2 * Math.abs(Math.sin(S.skT || 0)) : 3) * dt; // skate steps / pushing on the poles
+      sp = Math.min(sp, 32);
     }
     S.vx = Math.sin(va) * sp; S.vz = Math.cos(va) * sp;
   } else {
@@ -840,12 +873,21 @@ function stepPlayer(dt) {
   for (const b of nearB) { const ca = Math.cos(b.a), sa = Math.sin(b.a), u = (nx - b.x) * ca + (nz - b.z) * sa, v = -(nx - b.x) * sa + (nz - b.z) * ca, hw = b.w / 2 + 0.4, hd = b.d / 2 + 0.4;
     if (Math.abs(u) < hw && Math.abs(v) < hd) { const pu = hw - Math.abs(u), pv = hd - Math.abs(v); let U = u, V = v; if (pu < pv) U = Math.sign(u) * hw; else V = Math.sign(v) * hd; nx = b.x + U * ca - V * sa; nz = b.z + U * sa + V * ca; S.vx *= 0.3; S.vz *= 0.3; } }
   S.x = clamp(nx, -FR + 100, FR - 100); S.z = clamp(nz, -FR + 100, FR - 100);
-  const gy = S.ski ? Hs(S.x, S.z) : gY(S.x, S.z);
-  if (S.air) { S.vy -= g * dt; S.y += S.vy * dt; if (S.y <= gy) { S.land = Math.min(1, -S.vy / 8); S.y = gy; S.air = false; S.vy = 0; S.vyg = 0; burst(12 + 30 * S.land); } }
+  const gy = S.ski ? Hb(S.x, S.z) : gY(S.x, S.z);
+  S.airCool = Math.max(0, (S.airCool || 0) - dt);
+  if (S.air) { S.vy -= g * dt; S.y += S.vy * dt; S.airT += dt;
+    if (S.ski) { // tricks: left/right spin, up front flip, down back flip, jump key held = grab
+      if (Math.abs(side) > 0.3) S.spin += Math.sign(side) * 8 * dt;
+      if (Math.abs(fwd) > 0.3) S.flip += Math.sign(fwd) * 6.2 * dt;
+      const gr = keys.has('Space') || S.tgrab; if (gr && S.airT > 0.12) S.grabT += dt; S.grab = gr && S.airT > 0.12; }
+    if (S.y <= gy) { S.land = Math.min(1, Math.max(0, -S.vy - 2) / 8); S.y = gy; S.air = false; S.vy = 0; S.airCool = 1.2; if (S.land > 0.1) burst(10 + 30 * S.land); if (S.ski) landTricks(); } }
   else {
-    const nvy = (gy - S.y) / Math.max(dt, 1e-3);
-    if (S.ski && S.speed > 9 && (nvy - S.vyg) / Math.max(dt, 1e-3) < -g * 1.25) { S.air = true; S.vy = S.vyg; S.y += S.vy * dt; }
-    else { S.y = gy; S.vyg = lerp(S.vyg, nvy, 0.5); }
+    // take off only over a real convex break of the slope (a lip), never on small DEM bumps
+    let lip = false; const sp2 = Math.hypot(S.vx, S.vz);
+    if (S.ski && sp2 > 13 && !S.airCool) { const ux = S.vx / sp2, uz = S.vz / sp2, L = 6;
+      const g0 = (Hb(S.x, S.z) - Hb(S.x - ux * L, S.z - uz * L)) / L, g1 = (Hb(S.x + ux * L, S.z + uz * L) - Hb(S.x, S.z)) / L, kap = (g0 - g1) / L;
+      if (sp2 * sp2 * kap > g * 1.6) { lip = true; startAir(sp2 * g0); S.y = gy + 0.05; } }
+    if (!lip) S.y = gy;
   }
   S.speed = Math.hypot(S.vx, S.vz);
   if (!S.ski) S.walkT += S.speed * dt * 2.2;
@@ -872,11 +914,11 @@ function updateSpray(dt) {
   pGeo.attributes.position.needsUpdate = true;
 }
 function placePlayer(dt) {
-  player.position.set(S.x, S.y, S.z); player.rotation.y = S.head;
+  player.position.set(S.x, S.y, S.z); player.rotation.y = S.head + (S.air ? S.spin || 0 : 0);
   const [dx, dz] = gradH(S.x, S.z, 1.5);
   skis.visible = S.ski && !S.sit; shoes.visible = !S.ski && !S.ride && !S.sit; poles.visible = !S.sit && !S.ride;
   const pitchG = Math.atan(dx * Math.sin(S.head) + dz * Math.cos(S.head));
-  const k = 1 - Math.exp(-dt * 12);
+  const k = clamp(1 - Math.exp(-dt * 12), 0, 1); if (!isFinite(R.pose?.hip)) R.pose = null;
   const P = R.pose || (R.pose = { hip: 0.98, sp: 0, lean: 0, roll: 0, plant: 0 });
   body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); R.neck.rotation.set(0, 0, 0);
   if (S.sit || S.ride) {
@@ -896,17 +938,27 @@ function placePlayer(dt) {
     R.pelvis.position.set(-S.roll * 0.15, P.hip, -0.04);
     P.plow = lerp(P.plow || 0, brake, 1 - Math.exp(-dt * 8));
     for (const L of R.legs) { legIK(L, P.hip, 0.02, 0.1 + 0.15 * P.plow, 0); L.hip.rotation.z = 0; }
-    skiMeshes.forEach((g, i) => { const sd = R.legs[i].s; g.rotation.set(0, -sd * 0.24 * P.plow, sd * 0.2 * P.plow); });
+    P.skate = lerp(P.skate || 0, S.skating && !S.air ? 1 : 0, 1 - Math.exp(-dt * 6));
+    skiMeshes.forEach((g, i) => { const sd = R.legs[i].s; g.rotation.set(0, -sd * 0.24 * P.plow + sd * 0.38 * P.skate, sd * 0.2 * P.plow); });
+    if (P.skate > 0.05) { // skate step: push out with one leg while gliding on the other
+      S.skT = (S.skT || 0) + dt * (3.2 + S.speed * 0.35); const ph = Math.sin(S.skT), push = ph > 0 ? 1 : -1, a = Math.abs(ph) * P.skate;
+      for (const L of R.legs) { const pushing = L.s === push; legIK(L, P.hip, pushing ? -0.08 * a : 0.04, 0.1 + (pushing ? 0.26 * a : 0), pushing ? 0 : 0.14 * a); L.hip.rotation.z = pushing ? L.s * 0.3 * a : 0; }
+      R.pelvis.position.x = -push * 0.08 * a; body.rotation.z = S.roll - push * 0.08 * a;
+    }
     R.spine.rotation.set(0.55 + 0.45 * sp + tuck * 0.5 - 0.12 * P.plow - pitchG * 0.6, S.steer * 0.15, -S.roll * 0.6);
     R.neck.rotation.x = -(0.35 + 0.3 * sp + tuck * 0.45);
     // pole plant on the inside of the turn
     P.plant = Math.max(0, P.plant - dt * 3); if (Math.abs(S.steer) > 0.5 && P.plant <= 0 && !S.air) { P.plant = 1; P.side = S.steer > 0 ? 1 : -1; }
     for (const A of R.arms) {
       if (tuck) armPose(A, -1.0, 0.05, -1.3, 1.9);
+      else if (P.skate > 0.3) { const sw = Math.sin(S.skT * 2); armPose(A, -0.5 - 0.55 * sw, 0.2, -0.5 - 0.2 * sw, 0.5 + 0.55 * sw); }
       else { const pl = P.side === -A.s ? P.plant : 0; armPose(A, -0.45 - 0.35 * pl, 0.28, -0.75 + 0.2 * pl, 0.65 - 0.5 * pl + (S.air ? 0.3 : 0)); }
     }
     skis.rotation.set(S.air ? pitchG * 0.3 - 0.15 : pitchG, 0, S.roll * 0.5);
     skis.position.y = 0; S.land = Math.max(0, (S.land || 0) - dt * 3);
+    if (S.air && (S.flip || S.grab)) { const f = S.flip || 0, hy = 0.85; body.rotation.x += f; body.position.set(0, hy - hy * Math.cos(f), -hy * Math.sin(f));
+      if (S.grab) { P.hip = lerp(P.hip, 0.62, k); for (const L of R.legs) legIK(L, P.hip, 0.12, 0.12, 0.15); for (const A of R.arms) armPose(A, A.s > 0 ? 0.15 : -1.1, 0.3, A.s > 0 ? -0.2 : -0.4, A.s > 0 ? 0.6 : 0.5); } }
+    if (S.crash) { body.rotation.set(-1.35, 0, 0.5 * Math.sin(S.crash * 8)); body.position.set(0, 0.28, 0.2); }
   } else {
     const a = Math.min(1, S.speed / 1.6), w = S.walkT, run = S.speed > 3 ? 1 : 0;
     P.hip = lerp(P.hip, 0.95 - 0.04 * a, k);
@@ -1404,6 +1456,7 @@ function setSpeedChips() { $('mspd').innerHTML = SPEEDCH.map(s => `<button data-
 $('mspd').onclick = e => { const b = e.target.closest('button'); if (!b) return; M.speed = +b.dataset.s; setSpeedChips(); };
 $('mcam').onclick = () => { M.cine = !M.cine; $('mcam').textContent = M.cine ? 'Caméra ciné' : 'Caméra suivie'; };
 $('mstop').onclick = () => stopMission('Vous reprenez la main');
+$('rbar').onclick = e => { const b = e.target.closest('button'); if (b) setRideK(+b.dataset.k); };
 
 // ---------------------------------------------------------------- info line
 function nearestName() {
@@ -1455,11 +1508,11 @@ let now = 0, last = performance.now(), slow = 0;
 teleport(...START); S.head = Math.PI * 0.85 + Math.PI; refreshNearB(); updateSun();
 camera.position.set(S.x + 10, S.y + 6, S.z + 10);
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000); last = t; now += dt;
+  const dt = clamp((t - last) / 1000, 0, 0.05); last = t; now += dt;
   hour = (hour + dt * tSpeed / 3600 + 24) % 24;
-  if (M.active) stepMission(dt); else if (!S.sit) stepPlayer(dt);
+  if (window.__freeze) {} else if (M.active) stepMission(dt); else if (!S.sit) stepPlayer(dt);
   if ((slow++ & 15) === 0) { refreshNearB(); updateCards(); const [n, p] = nearestName(); $('iname').textContent = p ? `Piste ${p}` : n; }
-  $('istat').textContent = `${Math.round(S.y)} m · ${S.ride ? liftLabel(S.ride.l) : S.ski ? Math.round(S.speed * 3.6) + ' km/h' : S.drone ? 'drone' : 'à pied'}`;
+  $('istat').textContent = `${Math.round(S.y)} m · ${S.ride ? liftLabel(S.ride.l) : S.ski ? Math.round(S.speed * 3.6) + ' km/h' + (score ? ` · ${score} pts` : '') : S.drone ? 'drone' : 'à pied'}`;
   updateDetail(S.drone ? cam.free.x : S.x, S.drone ? cam.free.z : S.z);
   updateVeg(S.drone ? cam.free.x : S.x, S.drone ? cam.free.z : S.z);
   placePlayer(dt); placeCamera(dt); updateSpray(dt); updateWorld(dt); placeRide(); updateTracks(); updateSun(); updateShadows();
@@ -1480,4 +1533,4 @@ $('clock').onclick = () => document.body.classList.toggle('ui-open');
 for (const id of ['bGo', 'bMap', 'bHelp', 'bShow']) $(id).addEventListener('click', () => { if (id !== 'bShow') document.body.classList.remove('ui-open'); });
 applyShow();
 requestAnimationFrame(frame);
-window.__dbg = { upd: updateTracks, stepMission, runCmd, plan, M, SPOT, GAZ, buildGaz, skiGraph, nextLeg, stepPlayer, keys, S, cam, teleport, setHour: h => { hour = h; tSpeed = 0; }, toggleSeason, toggleSki, takeLift, LIFTS, H };
+window.__dbg = { player, R, upd: updateTracks, stepMission, runCmd, plan, M, SPOT, GAZ, buildGaz, skiGraph, nextLeg, stepPlayer, keys, S, cam, teleport, setHour: h => { hour = h; tSpeed = 0; }, toggleSeason, toggleSki, takeLift, LIFTS, H };

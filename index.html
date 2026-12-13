@@ -59,6 +59,8 @@ kbd{background:#fff;color:#222;border-radius:5px;padding:1px 6px;font-weight:700
 #big p{text-align:center;font-size:13px}
 #toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:8;background:var(--glass);padding:10px 18px;border-radius:12px;font-weight:700;display:none;pointer-events:none}
 #touch{display:none}
+#rbar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;z-index:7;background:var(--glass);border-radius:14px;padding:6px 10px;display:none;gap:8px;align-items:center;backdrop-filter:blur(8px)}#rbar span{font-weight:700;font-size:13px}#rbar button{min-height:36px;padding:4px 12px}
+@media (max-width:760px),(pointer:coarse){#rbar{bottom:110px}}
 #showp{position:fixed;top:62px;right:12px;z-index:9;background:#1d1a3a;border-radius:14px;padding:12px 14px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:calc(100vh - 80px);overflow:auto}
 #showp label{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer;font-size:14px}#showp input{width:18px;height:18px;accent-color:var(--pink)}#showp p{margin:8px 0 0}
 #cmdf{display:flex;gap:8px;margin:6px 0}#cmdf input{flex:1;background:#0f0d24;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:10px 12px;font-size:16px}
@@ -135,6 +137,7 @@ kbd{background:#fff;color:#222;border-radius:5px;padding:1px 6px;font-weight:700
 <div id="card"><img id="cimg" alt=""><div><b id="ctitle"></b><span id="ccred"></span></div></div>
 <div id="fact"><b id="ftitle"></b><span id="ftext"></span></div>
 <div id="toast"></div>
+<div id="rbar"></div>
 <div id="showp"><b>Afficher</b><div id="showl"></div><p><button id="showAll">Tout</button> <button id="showNone">Épuré</button></p></div>
 <div id="mbar"><div class="mt"><b id="mtitle"></b><small id="mstep"></small></div><div id="mspd" class="chips"></div><button id="mcam">Caméra ciné</button><button id="mstop">Reprendre la main</button></div>
 <div id="inside"><div id="pano"></div><div class="icap"><b id="ititle"></b><span id="itext"></span><button id="bOut">Ressortir</button></div></div>
@@ -152,11 +155,11 @@ kbd{background:#fff;color:#222;border-radius:5px;padding:1px 6px;font-weight:700
 <h2>Commandes</h2>
 <table>
 <tr><td><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches</td><td>Marcher / tourner à ski (W A S D aussi)</td></tr>
-<tr><td><kbd>Maj</kbd></td><td>Courir, ou pousser sur les bâtons à ski</td></tr>
+<tr><td><kbd>Maj</kbd></td><td>Courir ; à ski : pas de patineur sur le plat, position de recherche de vitesse dans la pente</td></tr>
 <tr><td><kbd>S</kbd> / <kbd>↓</kbd> à ski</td><td>Chasse-neige (freiner)</td></tr>
-<tr><td><kbd>Espace</kbd></td><td>Sauter</td></tr>
+<tr><td><kbd>Espace</kbd></td><td>Sauter. En l'air à ski : <kbd>←</kbd>/<kbd>→</kbd> vrille (360, 720…), <kbd>↑</kbd> front flip, <kbd>↓</kbd> back flip, <kbd>Espace</kbd> maintenu = grab. Atterrissez bien droit pour marquer des points !</td></tr>
 <tr><td><kbd>K</kbd></td><td>Chausser / déchausser les skis</td></tr>
-<tr><td><kbd>E</kbd></td><td>Prendre la remontée la plus proche (au départ)</td></tr>
+<tr><td><kbd>E</kbd></td><td>Prendre la remontée la plus proche (au départ) ; boutons ×5 et ×20 pour accélérer la montée</td></tr>
 <tr><td><kbd>F</kbd></td><td>Vue drone (vol libre, <kbd>R</kbd>/<kbd>C</kbd> monter et descendre)</td></tr>
 <tr><td><kbd>M</kbd></td><td>Plan des pistes (clic pour se téléporter)</td></tr>
 <tr><td><kbd>G</kbd> ou <kbd>Entrée</kbd></td><td>Aller à un lieu, ou donner une mission : « aller à l'Antigel », « skier jusqu'à Roches Noires », « goûter à l'Accroche-Cœur », « balade en traîneau »</td></tr>
