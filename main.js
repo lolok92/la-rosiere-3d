@@ -1045,7 +1045,8 @@ $('big').onclick = () => $('big').style.display = 'none';
 let curCard = -1, curFact = -1;
 // ---- "Afficher" menu
 const SHOW_DEF = { pist: ['Couleur des pistes sur la neige', 1], poles: ['Jalons de piste', 1], ps: ['Noms des pistes', 1], lift: ['Noms des remontées', 1], poi: ['Hôtels, restaurants et sites', 1], vil: ['Villages et hameaux', 1], pk: ['Sommets et altitudes', 1], cards: ['Cartes postales photo', 1], info: ['Fiches d’information', 1], mini: ['Mini-carte', 1], trees: ['Arbres', 1], tracks: ['Traces dans la neige', 1] };
-const SHOW = {}; let saved = {}; try { saved = JSON.parse(localStorage.getItem('lr3d_show') || '{}'); } catch (e) {}
+for (const k in SHOW_DEF) SHOW_DEF[k][1] = k === 'trees' || k === 'tracks' ? 1 : 0; // default: clean view
+const SHOW = {}; let saved = {}; try { saved = JSON.parse(localStorage.getItem('lr3d_show2') || '{}'); } catch (e) {}
 for (const k in SHOW_DEF) SHOW[k] = k in saved ? !!saved[k] : !!SHOW_DEF[k][1];
 const LBCAT = { ps: 'ps', lift: 'lift', poi: 'poi', big: 'poi', vil: 'vil', ham: 'vil', pk: 'pk' };
 function applyShow() {
@@ -1053,14 +1054,14 @@ function applyShow() {
   for (const s2 of PCS) s2.visible = SHOW.cards; $('mini').style.display = SHOW.mini ? '' : 'none';
   if (!SHOW.cards) $('card').style.display = 'none'; if (!SHOW.info) $('fact').style.display = 'none'; curCard = curFact = -2;
   for (const i of $('showl').querySelectorAll('input')) i.checked = SHOW[i.dataset.k];
-  try { localStorage.setItem('lr3d_show', JSON.stringify(SHOW)); } catch (e) {}
+  try { localStorage.setItem('lr3d_show2', JSON.stringify(SHOW)); } catch (e) {}
 }
 $('showl').innerHTML = Object.entries(SHOW_DEF).map(([k, [t]]) => `<label><input type="checkbox" data-k="${k}"> ${esc(t)}</label>`).join('');
 $('showl').onchange = e => { const k = e.target.dataset.k; if (!k) return; SHOW[k] = e.target.checked; applyShow(); };
 $('bShow').onclick = e => { e.stopPropagation(); const p = $('showp'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; };
 addEventListener('pointerdown', e => { if (!e.target.closest('#showp,#bShow')) $('showp').style.display = 'none'; });
 $('showAll').onclick = () => { for (const k in SHOW) SHOW[k] = true; applyShow(); };
-$('showNone').onclick = () => { for (const k in SHOW) SHOW[k] = false; SHOW.mini = true; applyShow(); };
+$('showNone').onclick = () => { for (const k in SHOW) SHOW[k] = k === 'trees' || k === 'tracks'; applyShow(); };
 function updateCards() {
   let best = -1, bd = 90; for (const p of PH) { const d = Math.hypot(p.p[0] - S.x, p.p[1] - S.z); if (d < bd) { bd = d; best = p.i; } }
   if (best !== curCard) { curCard = best; const el = $('card');
@@ -1473,7 +1474,10 @@ function frame(t) {
 $('bar').firstElementChild.style.width = '100%';
 $('lmsg').textContent = 'Prêt. Il est 15 h 48 ce 12 décembre : le soleil va bientôt rosir les sommets.';
 $('start').style.display = 'inline-block';
-$('start').onclick = () => { $('load').style.display = 'none'; openP('help'); };
+$('start').onclick = () => { $('load').style.display = 'none'; if (!matchMedia('(max-width:760px),(pointer:coarse)').matches) openP('help'); };
+$('bMenu').onclick = () => document.body.classList.toggle('ui-open');
+$('clock').onclick = () => document.body.classList.toggle('ui-open');
+for (const id of ['bGo', 'bMap', 'bHelp', 'bShow']) $(id).addEventListener('click', () => { if (id !== 'bShow') document.body.classList.remove('ui-open'); });
 applyShow();
 requestAnimationFrame(frame);
 window.__dbg = { upd: updateTracks, stepMission, runCmd, plan, M, SPOT, GAZ, buildGaz, skiGraph, nextLeg, stepPlayer, keys, S, cam, teleport, setHour: h => { hour = h; tSpeed = 0; }, toggleSeason, toggleSki, takeLift, LIFTS, H };

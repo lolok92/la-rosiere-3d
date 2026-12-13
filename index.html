@@ -77,6 +77,24 @@ kbd{background:#fff;color:#222;border-radius:5px;padding:1px 6px;font-weight:700
 #tbtn{position:fixed;right:16px;bottom:90px;z-index:6;display:grid;gap:8px}
 #tbtn button{width:64px;height:52px}
 @media (max-width:600px){#info{min-width:0}#tools button{padding:6px 8px;font-size:13px}}
+#bMenu{display:none}
+@media (max-width:760px),(pointer:coarse){
+ #bMenu{display:inline-block;width:44px;font-size:20px;padding:4px}
+ #tools{flex-direction:column;align-items:flex-end}
+ #tools>button:not(#bMenu){display:none}
+ body.ui-open #tools>button:not(#bMenu){display:inline-block}
+ #info{padding:5px 9px;min-width:0;border-radius:10px}#info b{font-size:14px}#info small{font-size:11.5px}
+ #timebox{bottom:8px;padding:4px 10px;gap:6px}#clock{font-size:15px;min-width:0;cursor:pointer}
+ #timebox>*:not(#clock){display:none}body.ui-open #timebox>*:not(#clock){display:inline-block}
+ #mini{width:96px;height:96px;top:auto;bottom:70px;right:10px}
+ #card{width:min(230px,60vw);top:auto;bottom:64px}#card div{font-size:11.5px;padding:5px 8px}#card b{font-size:12.5px}
+ #fact{top:auto;bottom:64px;font-size:12px;width:min(260px,70vw);padding:7px 10px}#fact b{font-size:13.5px}
+ #mbar{top:auto;bottom:52px;padding:5px 8px;gap:6px}#mbar small{display:none}#mbar b{font-size:13px}#mbar button{min-height:32px;padding:4px 8px;font-size:12.5px}#mcam{display:none}
+ #joy{left:14px;bottom:56px;width:100px;height:100px}#joy i{left:30px;top:30px}
+ #tbtn{right:10px;bottom:56px;gap:6px}#tbtn button{width:64px;height:42px;font-size:11.5px;padding:2px}
+ #showp{top:auto;bottom:60px;right:10px}
+ .panel{padding:14px}.panel h2{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -95,6 +113,7 @@ kbd{background:#fff;color:#222;border-radius:5px;padding:1px 6px;font-weight:700
 <div class="hud" id="top">
   <div id="info"><b id="iname">La Rosière</b><small id="istat">—</small></div>
   <div id="tools">
+    <button id="bMenu" title="Menu" aria-label="Menu">☰</button>
     <button id="bMode" title="Ski ou marche (K)">Skis</button>
     <button id="bShow" title="Choisir ce qui est affiché">Afficher</button>
     <button id="bSeason" title="Saison (B)">Hiver</button>
